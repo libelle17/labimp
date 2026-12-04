@@ -536,15 +536,15 @@ namespace docnet {
 								string port2=docnet::dokdb_port.empty()?"3306":docnet::dokdb_port;
 								string sql_wser=
 									"SELECT FSurogat FROM patstamm WHERE "
-									"REGEXP_REPLACE(REGEXP_REPLACE(FNachname,'^zzz',''),'^([^ ]*).*','\\1')='"+nn1+"' AND "
-									"REGEXP_REPLACE(FVorname,'^([^ ]*).*','\\1')='"+vn1+"' AND "
+									"SUBSTRING_INDEX(REGEXP_REPLACE(FNachname,'^zzz',''),' ',1)='"+nn1+"' AND "
+									"SUBSTRING_INDEX(FVorname,' ',1)='"+vn1+"' AND "
 									"FGeburtsdatum IN ("+gdIn+") ORDER BY FSurogat DESC LIMIT 1";
 								string cmd_wser="mariadb -h "+docnet::dokdb_host+" -P "+port2
 									+" -u "+docnet::dokdb_user+" -p"+docnet::dokdb_pass
 									+" --ssl=0 --skip-column-names "+docnet::dokdb_name
 									+" -e \""+sql_wser+"\" 2>/dev/null";
 								vector<string> rueck_wser;
-								systemrueck(cmd_wser,0,oblog,&rueck_wser,1);
+								systemrueck(cmd_wser,0,oblog,&rueck_wser,/*obsudc=*/0); // 4.12.26: ohne sudo - labimp laeuft als sturm, sudo scheiterte (keine PDF->dok-Kopien seit 5.10.26)
 								if (!rueck_wser.empty()&&!rueck_wser[0].empty()) {
 									surogat=rueck_wser[0];
 									while(!surogat.empty()&&(surogat.back()=='\n'||surogat.back()=='\r'||surogat.back()==' '))surogat.pop_back();
@@ -557,15 +557,16 @@ namespace docnet {
 
 							// Schritt 2: Fallback auf lokale DB quelle
 							if (surogat.empty()) {
+								// 4.12.26: SUBSTRING_INDEX statt REGEXP_REPLACE(...,'\\1'): quelle hat Backslash-Escapes, dort wurde '\1' zu '1' (Fallback fand nie jemanden)
 								string sql_lok=
 									"SELECT pat_id FROM namen WHERE "
-									"REGEXP_REPLACE(REGEXP_REPLACE(Nachname,'^zzz',''),'^([^ ]*).*','\\1')='"+nn1+"' AND "
-									"REGEXP_REPLACE(Vorname,'^([^ ]*).*','\\1')='"+vn1+"' AND "
+									"SUBSTRING_INDEX(REGEXP_REPLACE(Nachname,'^zzz',''),' ',1)='"+nn1+"' AND "
+									"SUBSTRING_INDEX(Vorname,' ',1)='"+vn1+"' AND "
 									"gebdat IN ("+gdIn+") ORDER BY pat_id DESC LIMIT 1";
 								string cmd_lok=string("mariadb --defaults-extra-file=$HOME/.mariadbpwd quelle")
 									+" --skip-column-names -e \""+sql_lok+"\" 2>/dev/null";
 								vector<string> rueck_lok;
-								systemrueck(cmd_lok,0,oblog,&rueck_lok,1);
+								systemrueck(cmd_lok,0,oblog,&rueck_lok,/*obsudc=*/0); // 4.12.26: ohne sudo - labimp laeuft als sturm, sudo scheiterte (keine PDF->dok-Kopien seit 5.10.26)
 								if (!rueck_lok.empty()&&!rueck_lok[0].empty()) {
 									surogat=rueck_lok[0];
 									while(!surogat.empty()&&(surogat.back()=='\n'||surogat.back()=='\r'||surogat.back()==' '))surogat.pop_back();
