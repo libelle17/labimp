@@ -67,6 +67,9 @@ enum TDN_ {
 	TDN_einvz_k,
 	TDN_einvz_l,
 	TDN_Eingelesen_Verzeichnis,
+	TDN_tmbriebef_k,
+	TDN_tmbriebef_l,
+	TDN_Tmbrie_Befehl,
 	TDN_MAX
 };
 
@@ -87,6 +90,7 @@ namespace docnet {
 	extern std::string doksubvz;    // Unterverzeichnis unter dok/<nr>/
 	extern std::string dok_user;    // Besitzer (Benutzer) neu angelegter Verzeichnisse
 	extern std::string dok_group;   // Besitzer (Gruppe) neu angelegter Verzeichnisse
+	extern std::string tmbriebef;   // Befehl fuer die tmbrie-Zeile (+ '<dokdatei>' '<eingelesen-datei>'), leer = keiner
 	extern std::string einvz;       // eingelesen-Verzeichnis (Sicherheitskopie <einvz>/<JJJJ>/<datei>)
 } // namespace docnet
 

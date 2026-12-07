@@ -147,7 +147,7 @@ l l.
 .SH OPTIONS
 Options can be given in short form (\fB\-x\fR) or long form (\fB\-\-xxxx\fR)
 .br
-                                                                              \fRProgramm: \fB/root/labimp/labimp\fR, V: \fB0.11602 \fR (Laborimport) 
+                                                                              \fRProgramm: \fB/root/labimp/labimp\fR, V: \fB0.11604 \fR (Laborimport) 
 .br
 \fBOptions which are not saved (current value in parentheses): \fR
 .br
@@ -246,6 +246,8 @@ Options can be given in short form (\fB\-x\fR) or long form (\fB\-\-xxxx\fR)
 \fB -dok_user, --Owner (user) of newly created directories <string>\fR: Doc directory owner (user) ('\fB\fR')
 .br
 \fB -dok_group, --Owner (group) of newly created directories <string>\fR: Doc directory owner (group) ('\fB\fR')
+.br
+\fB -tmbriebef, --Command that creates the tmbrie row after the eingelesen copy (gets dok and eingelesen file), empty = none <string>\fR: tmbrie command ('\fB\fR')
 .br
 \fB -einvz, --Directory for the safety copy (eingelesen/<YYYY>/), empty = none <path>\fR: eingelesen directory ('\fB\fR')
 .br

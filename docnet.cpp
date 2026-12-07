@@ -172,6 +172,11 @@ const char *dn_T[TDN_MAX + 1][SprachZahl] = {
 	{"Verzeichnis fuer die Sicherheitskopie (eingelesen/<JJJJ>/), leer = keine", "Directory for the safety copy (eingelesen/<YYYY>/), empty = none"},
 	// TDN_Eingelesen_Verzeichnis
 	{"eingelesen-Verzeichnis", "eingelesen directory"},
+	// TDN_tmbriebef_k/l
+	{"tmbriebef", "tmbriebef"},
+	{"Befehl, der nach der eingelesen-Kopie die tmbrie-Zeile anlegt (bekommt dok- und eingelesen-Datei), leer = keiner", "Command that creates the tmbrie row after the eingelesen copy (gets dok and eingelesen file), empty = none"},
+	// TDN_Tmbrie_Befehl
+	{"tmbrie-Befehl", "tmbrie command"},
 	{"", ""}
 };
 
@@ -195,6 +200,7 @@ namespace docnet {
 	string dok_user;      // Besitzer (Benutzer) neu angelegter Verzeichnisse
 	string dok_group;     // Besitzer (Gruppe) neu angelegter Verzeichnisse
 	string einvz;         // eingelesen-Verzeichnis (Sicherheitskopie, wie DokimportKurz)
+	string tmbriebef;     // Befehl fuer die tmbrie-Zeile, z.B. python3 -I /opt/dokabgleich/tmbrie_eintragen.py
 
 	// ── Verzeichnis-Besitzer/Rechte setzen ───────────────────────────────────
 	// Wird nach JEDER von docnet.cpp neu angelegten Verzeichnisstruktur
@@ -590,11 +596,13 @@ namespace docnet {
 								while(!dokziel.empty()&&dokziel.back()=='/')dokziel.pop_back();
 								dokziel+="/"+surogat+"/";
 								if (!docnet::doksubvz.empty()) dokziel+=docnet::doksubvz+'/';
+								string zieldatei=dokziel+fs::path(pdfpfad).filename().string();
+								bool dokok=false;
 								try {
 									fs::create_directories(dokziel);
 									setzeVerzeichnisRechte(dokziel, oblog);
-									string zieldatei=dokziel+fs::path(pdfpfad).filename().string();
 									fs::copy_file(pdfpfad,zieldatei,fs::copy_options::overwrite_existing);
+									dokok=true;
 									fLog(gruens+"PDF->dok: "+blau+zieldatei+schwarz,obverb,oblog);
 								} catch(const exception &e) {
 									fLog(rots+"PDF->dok Fehler: "+e.what()+schwarz,1,oblog);
@@ -603,7 +611,7 @@ namespace docnet {
 								// andere Dokumente tut; bisher legte erst der naechtliche dokabgleich (EIN_KOPIE_FEHLT)
 								// sie an. Gleichnamige Datei = derselbe Auftrag (neuerer Befund) -> ueberschreiben wie in dok.
 								// Die tmbrie-Zeile legt weiterhin der naechtliche Abgleich an (TMBRIE_FEHLT).
-								if (!docnet::einvz.empty()) {
+								if (dokok && !docnet::einvz.empty()) {
 									string einziel=docnet::einvz;
 									while(!einziel.empty()&&einziel.back()=='/')einziel.pop_back();
 									const time_t jetzt=time(nullptr);
@@ -619,6 +627,14 @@ namespace docnet {
 										fs::copy_file(pdfpfad,einddatei,fs::copy_options::overwrite_existing);
 										setzeVerzeichnisRechte(einddatei, oblog, S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP);
 										fLog(gruens+"PDF->eingelesen: "+blau+einddatei+schwarz,obverb,oblog);
+										// 7.12.26: tmbrie-Zeile gleich anlegen (sonst erst nachts TMBRIE_FEHLT)
+										if (!docnet::tmbriebef.empty()) {
+											auto shq=[](const string &s){string r="'";for(char c:s){if(c=='\'')r+="'\\''";else r+=c;}return r+"'";};
+											string cmd_tm=docnet::tmbriebef+" "+shq(zieldatei)+" "+shq(einddatei)+" 2>&1";
+											vector<string> rueck_tm;
+											int rc_tm=systemrueck(cmd_tm,0,oblog,&rueck_tm,/*obsudc=*/0);
+											fLog((rc_tm?rots:gruens)+"PDF->tmbrie: "+blau+(rueck_tm.empty()?string("(keine Ausgabe)"):rueck_tm.back())+schwarz,rc_tm?1:obverb,oblog);
+										} // if tmbriebef
 									} catch(const exception &e) {
 										fLog(rots+"PDF->eingelesen Fehler: "+e.what()+schwarz,1,oblog);
 									} // try/catch
