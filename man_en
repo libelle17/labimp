@@ -2,7 +2,7 @@
 .\" Manual page for labimp
 .\" Please write to geraldschade@gmx.de if you find errors or deficiencies
 .pc
-.TH labimp 1 "04.12.26" "labimp" "User Manual"
+.TH labimp 1 "07.12.26" "labimp" "User Manual"
 .SH NAME
 \fBlabimp\fR \- import laboratory values from LDT files (QC\-Labmessenger and doc.net) into a MariaDB database
 .br
@@ -147,7 +147,7 @@ l l.
 .SH OPTIONS
 Options can be given in short form (\fB\-x\fR) or long form (\fB\-\-xxxx\fR)
 .br
-                                                                              \fRProgramm: \fB/root/labimp/labimp\fR, V: \fB0.11601 \fR (Laborimport) 
+                                                                              \fRProgramm: \fB/root/labimp/labimp\fR, V: \fB0.11602 \fR (Laborimport) 
 .br
 \fBOptions which are not saved (current value in parentheses): \fR
 .br
@@ -246,6 +246,8 @@ Options can be given in short form (\fB\-x\fR) or long form (\fB\-\-xxxx\fR)
 \fB -dok_user, --Owner (user) of newly created directories <string>\fR: Doc directory owner (user) ('\fB\fR')
 .br
 \fB -dok_group, --Owner (group) of newly created directories <string>\fR: Doc directory owner (group) ('\fB\fR')
+.br
+\fB -einvz, --Directory for the safety copy (eingelesen/<YYYY>/), empty = none <path>\fR: eingelesen directory ('\fB\fR')
 .br
 \fB -host, --host <string>\fR: takes the database on host <string> instead of ('\fBlocalhost\fR')
 .br

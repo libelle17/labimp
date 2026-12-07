@@ -64,6 +64,9 @@ enum TDN_ {
 	TDN_Dokument_Owner_User,
 	TDN_Dokument_Owner_Gruppe,
 	TDN_Fehler_beim_Setzen_Rechte,
+	TDN_einvz_k,
+	TDN_einvz_l,
+	TDN_Eingelesen_Verzeichnis,
 	TDN_MAX
 };
 
@@ -84,6 +87,7 @@ namespace docnet {
 	extern std::string doksubvz;    // Unterverzeichnis unter dok/<nr>/
 	extern std::string dok_user;    // Besitzer (Benutzer) neu angelegter Verzeichnisse
 	extern std::string dok_group;   // Besitzer (Gruppe) neu angelegter Verzeichnisse
+	extern std::string einvz;       // eingelesen-Verzeichnis (Sicherheitskopie <einvz>/<JJJJ>/<datei>)
 } // namespace docnet
 
 // ── Freie Funktion (definiert in docnet.cpp) ─────────────────────────────────

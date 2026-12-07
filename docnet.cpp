@@ -167,6 +167,11 @@ const char *dn_T[TDN_MAX + 1][SprachZahl] = {
 	{"Dok-Verzeichnis-Besitzer (Gruppe)", "Doc directory owner (group)"},
 	// TDN_Fehler_beim_Setzen_Rechte
 	{"Fehler beim Setzen von Besitzer/Rechten: ", "Error setting owner/permissions: "},
+	// TDN_einvz_k/l
+	{"einvz", "einvz"},
+	{"Verzeichnis fuer die Sicherheitskopie (eingelesen/<JJJJ>/), leer = keine", "Directory for the safety copy (eingelesen/<YYYY>/), empty = none"},
+	// TDN_Eingelesen_Verzeichnis
+	{"eingelesen-Verzeichnis", "eingelesen directory"},
 	{"", ""}
 };
 
@@ -189,6 +194,7 @@ namespace docnet {
 	string doksubvz;
 	string dok_user;      // Besitzer (Benutzer) neu angelegter Verzeichnisse
 	string dok_group;     // Besitzer (Gruppe) neu angelegter Verzeichnisse
+	string einvz;         // eingelesen-Verzeichnis (Sicherheitskopie, wie DokimportKurz)
 
 	// ── Verzeichnis-Besitzer/Rechte setzen ───────────────────────────────────
 	// Wird nach JEDER von docnet.cpp neu angelegten Verzeichnisstruktur
@@ -198,13 +204,14 @@ namespace docnet {
 	// (chown mit uid/gid == -1 aendert das jeweilige Feld nicht).
 	// Erfordert i.d.R. Root-Rechte fuer den chown()-Aufruf; schlaegt dieser
 	// fehl, wird nur eine Logmeldung geschrieben, kein Abbruch.
-	static void setzeVerzeichnisRechte(const string &pfad, const int oblog) {
+	// 7.12.26: modus waehlbar, fuer Dateien 0660 (Kopie nach eingelesen)
+	static void setzeVerzeichnisRechte(const string &pfad, const int oblog, const mode_t modus=S_IRWXU|S_IRWXG) {
 		if (pfad.empty()) return;
 
-		// Rechte immer auf 770 setzen
-		if (chmod(pfad.c_str(), S_IRWXU | S_IRWXG) != 0) {
+		// Rechte setzen (Verzeichnisse 770)
+		if (chmod(pfad.c_str(), modus) != 0) {
 			fLog(rots + string(TxtDN[TDN_Fehler_beim_Setzen_Rechte]) +
-			     pfad + " (chmod 770): " + strerror(errno) + schwarz, 1, oblog);
+			     pfad + " (chmod): " + strerror(errno) + schwarz, 1, oblog);
 		} // if (chmod(pfad.c_str(...)
 
 		// Besitzer nur aendern, wenn dok_user oder dok_group gesetzt sind
@@ -592,6 +599,30 @@ namespace docnet {
 								} catch(const exception &e) {
 									fLog(rots+"PDF->dok Fehler: "+e.what()+schwarz,1,oblog);
 								} // try/catch
+								// 7.12.26: Sicherheitskopie nach <einvz>/<JJJJ>/<datei>, wie DokimportKurz es fuer
+								// andere Dokumente tut; bisher legte erst der naechtliche dokabgleich (EIN_KOPIE_FEHLT)
+								// sie an. Gleichnamige Datei = derselbe Auftrag (neuerer Befund) -> ueberschreiben wie in dok.
+								// Die tmbrie-Zeile legt weiterhin der naechtliche Abgleich an (TMBRIE_FEHLT).
+								if (!docnet::einvz.empty()) {
+									string einziel=docnet::einvz;
+									while(!einziel.empty()&&einziel.back()=='/')einziel.pop_back();
+									const time_t jetzt=time(nullptr);
+									struct tm tmj;
+									localtime_r(&jetzt,&tmj);
+									einziel+="/"+to_string(1900+tmj.tm_year)+"/";
+									try {
+										if (!fs::exists(einziel)) {
+											fs::create_directories(einziel);
+											setzeVerzeichnisRechte(einziel, oblog);
+										}
+										string einddatei=einziel+fs::path(pdfpfad).filename().string();
+										fs::copy_file(pdfpfad,einddatei,fs::copy_options::overwrite_existing);
+										setzeVerzeichnisRechte(einddatei, oblog, S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP);
+										fLog(gruens+"PDF->eingelesen: "+blau+einddatei+schwarz,obverb,oblog);
+									} catch(const exception &e) {
+										fLog(rots+"PDF->eingelesen Fehler: "+e.what()+schwarz,1,oblog);
+									} // try/catch
+								} // if einvz
 							} // if surogat gefunden
 						} // if dokvz
 					} // if (!pdfnn.empty(...)

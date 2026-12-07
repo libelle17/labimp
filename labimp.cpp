@@ -1827,6 +1827,10 @@ void hhcl::virtinitopt()
 		TDN_dok_group_k,TDN_dok_group_l,/*TxBp*/&TxtDN,/*Txi*/TDN_Dokument_Owner_Gruppe,
 		/*wi*/1,/*Txi2*/-1,/*rottxt*/string(),/*wert*/-1,
 		/*woher*/0,TxtDN[TDN_Dokument_Owner_Gruppe]);
+	opn<<new optcl(/*pname*/"einvz",/*pptr*/&docnet::einvz,/*art*/pverz,
+		TDN_einvz_k,TDN_einvz_l,/*TxBp*/&TxtDN,/*Txi*/TDN_Eingelesen_Verzeichnis,
+		/*wi*/1,/*Txi2*/-1,/*rottxt*/string(),/*wert*/-1,
+		/*woher*/0,TxtDN[TDN_Eingelesen_Verzeichnis]);
 	dhcl::virtinitopt(); //α
 //	vorclvors=vorsl;
 } // void hhcl::virtinitopt
