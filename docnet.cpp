@@ -633,10 +633,10 @@ namespace docnet {
 											string cmd_tm=docnet::tmbriebef+" "+shq(zieldatei)+" "+shq(einddatei)+" 2>&1";
 											vector<string> rueck_tm;
 											int rc_tm=systemrueck(cmd_tm,0,oblog,&rueck_tm,/*obsudc=*/0);
-											fLog((rc_tm?rots:gruens)+"PDF->tmbrie: "+blau+(rueck_tm.empty()?string("(keine Ausgabe)"):rueck_tm.back())+schwarz,rc_tm?1:obverb,oblog);
+											fLog((rc_tm?rots:gruens)+"PDF->tmbrie: "+blau+(rueck_tm.empty()?string("(keine Ausgabe)"):rueck_tm.back())+schwarz,rc_tm?1:obverb,rc_tm?1:oblog); // 8.12.26: Fehler immer ins Log (Cron laeuft ohne -l)
 										} // if tmbriebef
 									} catch(const exception &e) {
-										fLog(rots+"PDF->eingelesen Fehler: "+e.what()+schwarz,1,oblog);
+										fLog(rots+"PDF->eingelesen Fehler: "+e.what()+schwarz,1,1); // 8.12.26: immer ins Log
 									} // try/catch
 								} // if einvz
 							} // if surogat gefunden
