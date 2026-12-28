@@ -570,7 +570,22 @@ namespace docnet {
 							{size_t p=nn1.find(' ');if(p!=string::npos)nn1=nn1.substr(0,p);}
 							{size_t p=vn1.find('_');if(p!=string::npos)vn1=vn1.substr(0,p);}
 							string gdIn=(gd19==gd20)?"'"+gd19+"'":"'"+gd19+"','"+gd20+"'"; // fuer IN(...)
+							// 28.12.26: Namenszusatz (z.B. "von der") steht im PDF vor dem Nachnamen, in MO und quelle nicht -> dann
+							// fand die Suche mit dem ersten Wort niemanden. Deshalb als zweiter Versuch der Nachname aus der LDT-Datei
+							// (3101), aber nur, wenn er am Ende des PDF-Nachnamens steht, und mit Vorname und Geburtsdatum wie bisher.
+							vector<string> nnv{nn1};
+							{
+								string ln; // LDT ist ISO-8859-1, pdftotext liefert UTF-8
+								for (unsigned char c:alle_pdfs[pi].nname) if (c<0x80) ln+=(char)c; else {ln+=(char)(0xC0|(c>>6)); ln+=(char)(0x80|(c&0x3F));}
+								if (!ln.empty() && pdfnn.size()>ln.size()+1 && pdfnn[pdfnn.size()-ln.size()-1]==' '
+								    && !pdfnn.compare(pdfnn.size()-ln.size(),string::npos,ln)) {
+									const string l1=ln.substr(0,ln.find(' '));
+									if (l1!=nn1) nnv.push_back(l1);
+								} // if (!ln.empty()
+							}
 							string surogat;
+							for (size_t ni=0; ni<nnv.size()&&surogat.empty(); ++ni) {
+							nn1=nnv[ni];
 
 							// Schritt 1: Externe DB auf wser
 							if (!docnet::dokdb_host.empty()) {
@@ -617,6 +632,7 @@ namespace docnet {
 										+blau+nn1+" "+vn1+" "+gdIn+schwarz,1,oblog);
 								} // if/else lok-Ergebnis
 							} // if surogat.empty() - Fallback
+							} // for (size_t ni=0
 
 							// Schritt 3: PDF kopieren wenn Surogat/pat_id gefunden
 							if (!surogat.empty()) {

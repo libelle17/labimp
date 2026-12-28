@@ -65,6 +65,8 @@ werden in \fBpdfvz\fR als
 \fI<dateiname_ohne_endung>\fB.pdf\fR \fBextrahiert\fR.
 Enthält eine Datei mehrere Befunde desselben Patienten, behält der letzte diesen Namen,
 die früheren erhalten den Zusatz \fB_<Auftragsnummer>\fR.
+Für die Ablage im Patientenordner wird der Patient mit Nachname, Vorname und Geburtsdatum aus dem PDF gesucht;
+steht dort ein Namenszusatz vor dem Nachnamen, ersatzweise mit dem Nachnamen aus der LDT\-Datei.
 .TP 3
 4.
 Der LDT\-3\-Inhalt wird intern in ein LDT\-1/2\-kompatibles Format
