@@ -395,7 +395,23 @@ namespace docnet {
 
 		// Pro Patient einen PDF-Block sammeln.
 		// 8145 "Patient" markiert dass folgende 3101/3102/3103 zum Patienten gehoeren
-		struct PdfBlock { vector<string> chunks; string nname,vname,gebdat,auftrag; };
+		struct PdfBlock { vector<string> chunks; string nname,vname,gebdat,auftrag;
+			// 28.12.26: Dateiendung nach den ersten Bytes; das Labor schickt z.B. Elektrophoresekurven als JPEG (bisher als .pdf gespeichert)
+			string endung() const {
+				string a;
+				for (const auto &ch:chunks) {for (char c:ch) if (!isspace((unsigned char)c)) a+=c; if (a.size()>=6) break;}
+				if (!a.compare(0,4,"/9j/")) return "jpg";
+				if (!a.compare(0,6,"iVBORw")) return "png";
+				if (!a.compare(0,4,"SUkq")||!a.compare(0,4,"TU0A")) return "tif";
+				return "pdf";
+			}
+		};
+		// LDT ist ISO-8859-1, Dateinamen und Datenbankabfragen brauchen UTF-8
+		auto zuutf8=[](const string &s){
+			string u;
+			for (unsigned char c:s) if (c<0x80) u+=(char)c; else {u+=(char)(0xC0|(c>>6)); u+=(char)(0x80|(c&0x3F));}
+			return u;
+		};
 		vector<PdfBlock> alle_pdfs;
 		vector<string> b64chunks;
 		string pat_nname, pat_vname, pat_gebdat;
@@ -478,10 +494,13 @@ namespace docnet {
 			// 28.12.26: mehrere Befunde desselben Patienten in einer Datei ueberschrieben sich gegenseitig (Name nur aus
 			// Patient und LDT-Datei). Der letzte behaelt den bisherigen Namen (wie im Bestand), jeder fruehere bekommt
 			// _<Auftragsnummer> (bei mehreren je Auftrag zusaetzlich -2, -3 ...); inhaltsgleiche werden uebergangen.
+			// Bilder zaehlen dabei nicht zu den PDFs; sie heissen wie der Befund mit _Bild und eigener Endung.
+			const string endg=alle_pdfs[pi].endung();
+			const bool istbild=endg!="pdf";
 			string auftrzus;
 			{
 				const PdfBlock &pb=alle_pdfs[pi];
-				auto gleichpat=[&pb](const PdfBlock &o){return o.nname==pb.nname&&o.vname==pb.vname&&o.gebdat==pb.gebdat;};
+				auto gleichpat=[&pb,istbild](const PdfBlock &o){return o.nname==pb.nname&&o.vname==pb.vname&&o.gebdat==pb.gebdat&&(o.endung()!="pdf")==istbild;};
 				bool spaeter=false,doppelt=false;
 				for (size_t pj=pi+1; pj<alle_pdfs.size(); ++pj) if (gleichpat(alle_pdfs[pj])) {
 					spaeter=true;
@@ -504,7 +523,7 @@ namespace docnet {
 			if (pdf_bytes.empty()) continue;
 
 			string suffix = (alle_pdfs.size()>1 ? "_"+to_string(pi+1) : "");
-			string pdfpfad = _zvz+"/"+zielname_ohne_endung+suffix+".pdf";
+			string pdfpfad = _zvz+"/"+zielname_ohne_endung+suffix+"."+endg;
 			ofstream pf(pdfpfad, ios::binary);
 			if (!pf.is_open()) {
 				fLog(rots+string(TxtDN_ref[TDN_Fehler_beim_PDF_Schreiben])+
@@ -515,11 +534,20 @@ namespace docnet {
 			pf.close();
 			// Patientennamen aus PDF extrahieren und Datei umbenennen
 			{
-				fLog(blaus+"pdftotext: "+gruen+pdfpfad+schwarz,1,1); FILE* pp = popen(("pdftotext -f 1 -l 1 '"+pdfpfad+"' -").c_str(),"r");
-				if (pp) {
+				FILE* pp=nullptr;
+				if (!istbild) {
+					fLog(blaus+"pdftotext: "+gruen+pdfpfad+schwarz,1,1);
+					pp = popen(("pdftotext -f 1 -l 1 '"+pdfpfad+"' -").c_str(),"r");
+				}
+				if (pp||istbild) {
 					string pdfnn,pdfvn,pdfgd,zeile2;
+					if (istbild) { // Bild ohne Text: Personalien aus der LDT-Datei
+						pdfnn=zuutf8(alle_pdfs[pi].nname); pdfvn=zuutf8(alle_pdfs[pi].vname); pdfgd=alle_pdfs[pi].gebdat;
+						for (auto &c:pdfnn) if (c=='/') c='-';
+						for (auto &c:pdfvn) if (c==' ') c='_'; else if (c=='/') c='-';
+					} // if (istbild)
 					char buf2[512];
-					while (fgets(buf2,sizeof(buf2),pp)) {
+					while (pp && fgets(buf2,sizeof(buf2),pp)) {
 						string z(buf2);
 						while (!z.empty()&&(z.back()=='\n'||z.back()=='\r')) z.pop_back();
 						// Zeile mit ", " = Nachname, Vorname
@@ -541,9 +569,9 @@ namespace docnet {
 							} // if (pe!=string::npos...)
 						} // if (pdfnn.empty(...)
 					} // while
-					pclose(pp);
+					if (pp) pclose(pp);
 					if (!pdfnn.empty()) {
-						string newpfad=_zvz+"/"+pdfnn+"_"+pdfvn+"_"+pdfgd+"_"+zielname_ohne_endung+auftrzus+".pdf";
+						string newpfad=_zvz+"/"+pdfnn+"_"+pdfvn+"_"+pdfgd+"_"+zielname_ohne_endung+auftrzus+(istbild?"_Bild.":".")+endg;
 						rename(pdfpfad.c_str(),newpfad.c_str()); // overwrite
 						pdfpfad=newpfad;
 						// PDF in Patientenordner kopieren via mariadb-CLI
@@ -575,8 +603,7 @@ namespace docnet {
 							// (3101), aber nur, wenn er am Ende des PDF-Nachnamens steht, und mit Vorname und Geburtsdatum wie bisher.
 							vector<string> nnv{nn1};
 							{
-								string ln; // LDT ist ISO-8859-1, pdftotext liefert UTF-8
-								for (unsigned char c:alle_pdfs[pi].nname) if (c<0x80) ln+=(char)c; else {ln+=(char)(0xC0|(c>>6)); ln+=(char)(0x80|(c&0x3F));}
+								const string ln=zuutf8(alle_pdfs[pi].nname);
 								if (!ln.empty() && pdfnn.size()>ln.size()+1 && pdfnn[pdfnn.size()-ln.size()-1]==' '
 								    && !pdfnn.compare(pdfnn.size()-ln.size(),string::npos,ln)) {
 									const string l1=ln.substr(0,ln.find(' '));

@@ -65,6 +65,8 @@ fields 8242/6329) is \fBextracted\fR to \fBpdfvz\fR as
 \fI<filename_without_extension>\fB.pdf\fR.
 If a file contains several reports of the same patient, the last one keeps this name,
 the earlier ones get the suffix \fB_<order number>\fR.
+Images (JPEG, PNG, TIFF, e.g. electrophoresis curves) get the suffix \fB_Bild\fR and the matching extension;
+their personal data are taken from the LDT file.
 For filing in the patient directory, the patient is looked up by surname, first name and date of birth from the PDF;
 if a name prefix precedes the surname there, the surname from the LDT file is used as a fallback.
 .TP 3
