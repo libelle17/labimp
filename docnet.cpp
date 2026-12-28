@@ -395,11 +395,13 @@ namespace docnet {
 
 		// Pro Patient einen PDF-Block sammeln.
 		// 8145 "Patient" markiert dass folgende 3101/3102/3103 zum Patienten gehoeren
-		struct PdfBlock { vector<string> chunks; string nname,vname,gebdat; };
+		struct PdfBlock { vector<string> chunks; string nname,vname,gebdat,auftrag; };
 		vector<PdfBlock> alle_pdfs;
 		vector<string> b64chunks;
 		string pat_nname, pat_vname, pat_gebdat;
 		string cur_nname, cur_vname, cur_gebdat; // aktuell gesammelt
+		string cur_auftrag; // 8310 des laufenden Satzes
+		PdfBlock anl; // 28.12.26: Patient und Auftrag beim Beginn der Anlage (beim Abschliessen gelten schon die des naechsten Satzes)
 		bool in_patient = false;   // nach "8145 Patient"
 		bool in_attachment = false;
 		string zeile;
@@ -423,8 +425,9 @@ namespace docnet {
 			} // else if (fid == "8003" && inh == "Obj_00
 			else if (fid == "8000") {
 				in_patient = false;
-				cur_nname = ""; cur_vname = ""; cur_gebdat = "";
+				cur_nname = ""; cur_vname = ""; cur_gebdat = ""; cur_auftrag = "";
 			} // else if (fid == "8000")
+			else if (fid == "8310") { cur_auftrag = inh; }
 			else if (fid == "3101" && in_patient) { cur_nname = inh; }
 			else if (fid == "3102" && in_patient) { cur_vname = inh; }
 			else if (fid == "3103" && in_patient) {
@@ -437,9 +440,11 @@ namespace docnet {
 				if (il.find("base64") != string::npos) {
 					// Vorherigen Block abschliessen falls vorhanden
 					if (!b64chunks.empty()) {
-						alle_pdfs.push_back({b64chunks,pat_nname,pat_vname,pat_gebdat});
+						anl.chunks=b64chunks;
+						alle_pdfs.push_back(anl);
 						b64chunks.clear();
 					} // if (!b64chunks.empty(...)
+					anl={{},pat_nname,pat_vname,pat_gebdat,cur_auftrag};
 					in_attachment = true;
 				} // if (il.find("base64"...)
 			} else if (fid == "6329" && in_attachment) {
@@ -448,8 +453,10 @@ namespace docnet {
 				in_attachment = false;
 			} // else if (fid == "8242")
 		} // while
-		if (!b64chunks.empty())
-			alle_pdfs.push_back({b64chunks,pat_nname,pat_vname,pat_gebdat});
+		if (!b64chunks.empty()) {
+			anl.chunks=b64chunks;
+			alle_pdfs.push_back(anl);
+		} // if (!b64chunks.empty())
 		f.close();
 		if (alle_pdfs.empty()) return;
 
@@ -468,6 +475,27 @@ namespace docnet {
 
 		// Jedes PDF einzeln schreiben
 		for (size_t pi=0; pi<alle_pdfs.size(); ++pi) {
+			// 28.12.26: mehrere Befunde desselben Patienten in einer Datei ueberschrieben sich gegenseitig (Name nur aus
+			// Patient und LDT-Datei). Der letzte behaelt den bisherigen Namen (wie im Bestand), jeder fruehere bekommt
+			// _<Auftragsnummer> (bei mehreren je Auftrag zusaetzlich -2, -3 ...); inhaltsgleiche werden uebergangen.
+			string auftrzus;
+			{
+				const PdfBlock &pb=alle_pdfs[pi];
+				auto gleichpat=[&pb](const PdfBlock &o){return o.nname==pb.nname&&o.vname==pb.vname&&o.gebdat==pb.gebdat;};
+				bool spaeter=false,doppelt=false;
+				for (size_t pj=pi+1; pj<alle_pdfs.size(); ++pj) if (gleichpat(alle_pdfs[pj])) {
+					spaeter=true;
+					if (alle_pdfs[pj].chunks==pb.chunks) doppelt=true;
+				} // for (size_t pj=pi+1
+				if (doppelt) continue;
+				if (spaeter) {
+					for (char c:pb.auftrag) if (isalnum((unsigned char)c)) auftrzus+=c;
+					if (auftrzus.empty()) auftrzus="Nr"+to_string(pi+1);
+					size_t nr=1;
+					for (size_t pj=0; pj<pi; ++pj) if (gleichpat(alle_pdfs[pj])&&alle_pdfs[pj].auftrag==pb.auftrag) ++nr;
+					auftrzus="_"+auftrzus+(nr>1?"-"+to_string(nr):"");
+				} // if (spaeter)
+			}
 			string raw_b64;
 			for (const auto &chunk : alle_pdfs[pi].chunks) raw_b64 += chunk;
 			raw_b64.erase(remove_if(raw_b64.begin(),raw_b64.end(),
@@ -515,7 +543,7 @@ namespace docnet {
 					} // while
 					pclose(pp);
 					if (!pdfnn.empty()) {
-						string newpfad=_zvz+"/"+pdfnn+"_"+pdfvn+"_"+pdfgd+"_"+zielname_ohne_endung+".pdf";
+						string newpfad=_zvz+"/"+pdfnn+"_"+pdfvn+"_"+pdfgd+"_"+zielname_ohne_endung+auftrzus+".pdf";
 						rename(pdfpfad.c_str(),newpfad.c_str()); // overwrite
 						pdfpfad=newpfad;
 						// PDF in Patientenordner kopieren via mariadb-CLI

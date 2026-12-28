@@ -63,6 +63,8 @@ target directories (\fBzvz1\fR\-\fBzvz4\fR).
 Any PDF attachment contained in the file (Base64\-encoded in LDT\-3
 fields 8242/6329) is \fBextracted\fR to \fBpdfvz\fR as
 \fI<filename_without_extension>\fB.pdf\fR.
+If a file contains several reports of the same patient, the last one keeps this name,
+the earlier ones get the suffix \fB_<order number>\fR.
 .TP 3
 4.
 The LDT\-3 content is internally \fBconverted\fR to an LDT\-1/2\-compatible

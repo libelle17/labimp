@@ -63,6 +63,8 @@ Kopierziele (\fBzvz1\fR\-\fBzvz4\fR) \fBkopiert\fR.
 Enthaltene PDF\-Anhänge (Base64\-kodiert in den LDT\-3\-Feldern 8242/6329)
 werden in \fBpdfvz\fR als
 \fI<dateiname_ohne_endung>\fB.pdf\fR \fBextrahiert\fR.
+Enthält eine Datei mehrere Befunde desselben Patienten, behält der letzte diesen Namen,
+die früheren erhalten den Zusatz \fB_<Auftragsnummer>\fR.
 .TP 3
 4.
 Der LDT\-3\-Inhalt wird intern in ein LDT\-1/2\-kompatibles Format
